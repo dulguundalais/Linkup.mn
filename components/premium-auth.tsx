@@ -74,15 +74,25 @@ export default function PremiumAuth({
  const feedbackRef=useRef<HTMLDivElement>(null);
  const verifying=Boolean(sentTo&&register&&entry!=='admin'&&!resetMode);
  const previousSentTo=useRef(sentTo);
- useEffect(()=>{if(previousSentTo.current&&!sentTo)document.getElementById('hustle-auth-email')?.focus();previousSentTo.current=sentTo},[sentTo]);
+ useEffect(()=>{
+   if(previousSentTo.current&&!sentTo){
+     const field=resetMode?'hustle-recovery-email':register?'hustle-auth-email':'hustle-auth-password';
+     document.getElementById(field)?.focus();
+   }
+   previousSentTo.current=sentTo;
+ },[register,resetMode,sentTo]);
  const feedback=verifying?'':error||resetError||notice||resetMessage;
  // On small screens the result can land below the fold; bring it into view.
  useEffect(()=>{if(feedback)feedbackRef.current?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})},[feedback]);
- const changeMode=(next:boolean)=>{
+ const changeMode=(next:boolean,reset=false)=>{
    if(sentTo)onChangeEmail?.();
-   onRegisterChange(next);setResetMode(false);setShowPassword(false);onDismiss();
+   onRegisterChange(next);setResetMode(reset);setShowPassword(false);onDismiss();
  };
- const openRecovery=()=>{setResetMode(true);setResetMessage('');setResetError('');onDismiss()};
+ const openRecovery=()=>{
+   if(verifying)changeMode(false,true);
+   else{setResetMode(true);onDismiss()}
+   setResetMessage('');setResetError('');
+ };
  async function recoverPassword(event:FormEvent<HTMLFormElement>){
    event.preventDefault();if(resetBusy||busy)return;
    setResetBusy(true);setResetMessage('');setResetError('');
@@ -218,7 +228,13 @@ export default function PremiumAuth({
     !isAdmin?<div className="hustle-auth-support">
       {register&&!sentTo&&<p>{t('Баталгаажуулах имэйл ирээгүй юу?','Didn’t get the confirmation email?')} <button type="button" className="hustle-auth-resend" disabled={busy||emailCooldown>0} onClick={onResend}>{emailCooldown>0?t('Дахин илгээх','Resend')+' · '+cooldown:t('Дахин илгээх','Resend')}</button></p>}
       {verifying?<div className="hustle-verification-footer">
-       <button type="button" disabled={busy} onClick={()=>changeMode(false)}>{t('Нэвтрэх','Sign in')}</button>
+       <div className="hustle-verification-account" role="group" aria-labelledby="hustle-verification-account-hint">
+        <p id="hustle-verification-account-hint">{t('Өмнө нь бүртгүүлсэн бол нэвтэрч үргэлжлүүлээрэй.','If you already have an account, sign in to continue.')}</p>
+        <div className="hustle-verification-actions">
+         <button type="button" disabled={busy} onClick={()=>changeMode(false)}>{t('Нэвтрэх','Sign in')}</button>
+         <button type="button" disabled={busy} onClick={openRecovery}>{t('Нууц үг сэргээх','Reset password')}</button>
+        </div>
+       </div>
        <div className="hustle-verification-policies">
         <Link href="/terms/">{t('Нөхцөл','Terms')}</Link>
         <Link href="/privacy/">{t('Нууцлал','Privacy')}</Link>
