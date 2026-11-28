@@ -39,6 +39,51 @@ test('email code creates a session and resumes the original request with its dra
  await expect(page.getByLabel('Describe the challenge')).toHaveValue('branding');
  expect(await page.evaluate(()=>sessionStorage.getItem('hustle-signup-pending'))).toBeNull();
 });
+test('sign-in from the verification screen keeps the email and restores the project draft',async({page})=>{
+ await setup(page);
+ const destination='/project-requests/';
+ const draft='Design a new visual identity for a local restaurant.';
+ await page.addInitScript(({buyer,draft})=>{
+  sessionStorage.setItem('hustle:v35.3:project:'+buyer,JSON.stringify({brief:draft}));
+ },{buyer,draft});
+ await signup(page,'/login/?next='+encodeURIComponent(destination));
+ await expect(page.getByText('Code sent to',{exact:true})).toHaveCount(0);
+ const accountHelp=page.getByRole('group',{name:'If you already have an account, sign in to continue.'});
+ await accountHelp.getByRole('button',{name:'Sign in',exact:true}).click();
+ await expect(page.locator('#hustle-auth-email')).toHaveValue('buyer@example.test');
+ const password=page.locator('#hustle-auth-password');
+ await expect(password).toBeFocused();
+ await expect(password).toHaveValue('');
+ expect(await page.evaluate(()=>sessionStorage.getItem('hustle-signup-pending'))).toBeNull();
+ await password.fill('TestOnly12345!');
+ await page.locator('.hustle-auth-form button[type=submit]').click();
+ await expect(page).toHaveURL(url=>url.pathname===destination);
+ await expect(page.getByLabel('Describe the challenge')).toHaveValue(draft);
+});
+test('password reset from the verification screen opens with the email and keeps the return destination',async({page})=>{
+ await setup(page);
+ let recoveryRequest;
+ await page.route(host+'/auth/v1/recover**',route=>{
+  recoveryRequest=route.request().postDataJSON();
+  return route.fulfill({json:{}});
+ });
+ const login='/login/?next='+encodeURIComponent('/project-requests/?q=branding');
+ await signup(page,login);
+ const accountHelp=page.getByRole('group',{name:'If you already have an account, sign in to continue.'});
+ await accountHelp.getByRole('button',{name:'Reset password',exact:true}).click();
+ const email=page.locator('#hustle-recovery-email');
+ await expect(email).toHaveValue('buyer@example.test');
+ await expect(email).toBeFocused();
+ expect(recoveryRequest).toBeUndefined();
+ expect(await page.evaluate(()=>sessionStorage.getItem('hustle-signup-pending'))).toBeNull();
+ await page.getByRole('button',{name:'Request reset link'}).click();
+ await expect(page.getByText(/a recovery link has been requested/)).toBeVisible();
+ expect(recoveryRequest).toMatchObject({email:'buyer@example.test'});
+ await page.getByRole('button',{name:'Back to sign in'}).click();
+ await expect(page.locator('#hustle-auth-email')).toHaveValue('buyer@example.test');
+ await expect(page.locator('#hustle-auth-password')).toHaveAttribute('autocomplete','current-password');
+ await expect(page).toHaveURL(url=>url.pathname+url.search===login);
+});
 test('invalid input stays local; expired codes show an inline retryable error',async({page})=>{
  await setup(page);let requests=0;
  await page.route(host+'/auth/v1/verify',r=>{requests++;return r.fulfill({status:403,json:{error_code:'otp_expired',msg:'Token has expired or is invalid'}})});

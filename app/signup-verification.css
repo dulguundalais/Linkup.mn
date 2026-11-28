@@ -171,7 +171,7 @@
   margin-top: 10px;
 }
 
-.hustle-verification-footer,
+.hustle-verification-actions,
 .hustle-verification-policies {
   display: flex;
   align-items: center;
@@ -180,9 +180,20 @@
 }
 
 .hustle-verification-footer {
-  justify-content: space-between;
-  padding-top: 3px;
-  border-top: 1px solid var(--auth-line);
+  display: grid;
+  gap: 4px;
+}
+
+.hustle-verification-account {
+  min-width: 0;
+  padding: 10px 12px 0;
+  border: 1px solid var(--auth-line);
+  border-radius: 12px;
+  background: var(--auth-field);
+}
+
+.hustle-auth-scene .hustle-auth-support .hustle-verification-account p {
+  color: var(--auth-text);
 }
 
 .hustle-auth-scene .hustle-verification-footer .hustle-verification-policies a {
